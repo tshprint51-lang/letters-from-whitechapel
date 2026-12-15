@@ -52,6 +52,7 @@ func _build_ui() -> void:
     board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     board.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board.draw.connect(_on_board_draw)
+    board.gui_input.connect(_on_board_gui_input)
     body.add_child(board)
 
     var side := VBoxContainer.new()
@@ -166,7 +167,7 @@ func _draw_piece(kind: String, color: Color) -> void:
     board.draw_circle(p + offset, 9, color)
     board.draw_arc(p + offset, 9, 0, TAU, 24, Color.WHITE, 1.5)
 
-func _gui_input(event: InputEvent) -> void:
+func _on_board_gui_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
         var best_id := -1
         var best_dist := 18.0
@@ -223,9 +224,10 @@ func _on_peer_disconnected(id: int) -> void:
     _refresh_status("بازیکن %d خارج شد." % id)
 
 func _move_selected() -> void:
-    if multiplayer.multiplayer_peer != null and multiplayer.is_server():
+    var network_active := not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
+    if network_active and multiplayer.is_server():
         _server_move.rpc(selected_node, "detective")
-    elif multiplayer.multiplayer_peer == null:
+    elif not network_active:
         piece_positions["detective"] = selected_node
         board.queue_redraw()
         _refresh_status("مهره کارآگاه به گره %d رفت (حالت محلی)." % selected_node)
@@ -249,7 +251,8 @@ func _server_move(node_id: int, piece: String) -> void:
     _refresh_status("مهره %s به گره %d منتقل شد." % [piece, node_id])
 
 func _move_jack_demo() -> void:
-    if multiplayer.multiplayer_peer != null and not multiplayer.is_server():
+    var network_active := not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
+    if network_active and not multiplayer.is_server():
         _refresh_status("در این نمونه، حرکت آزمایشی جک فقط در میزبان فعال است.")
         return
     piece_positions["jack"] = selected_node
